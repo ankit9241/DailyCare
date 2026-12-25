@@ -13,6 +13,11 @@ export default {
       },
     },
     extend: {
+      fontFamily: {
+        sans: ['"Instrument Sans"', "system-ui", "-apple-system", "sans-serif"],
+        display: ['"Instrument Sans"', "system-ui", "-apple-system", "sans-serif"],
+        mono: ['"JetBrains Mono"', "ui-monospace", "monospace"],
+      },
       colors: {
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
@@ -41,6 +46,18 @@ export default {
           DEFAULT: "hsl(var(--accent))",
           foreground: "hsl(var(--accent-foreground))",
         },
+        optimal: {
+          DEFAULT: "hsl(var(--optimal))",
+          soft: "hsl(var(--optimal-soft))",
+        },
+        watch: {
+          DEFAULT: "hsl(var(--watch))",
+          soft: "hsl(var(--watch-soft))",
+        },
+        alert: {
+          DEFAULT: "hsl(var(--alert))",
+          soft: "hsl(var(--alert-soft))",
+        },
         popover: {
           DEFAULT: "hsl(var(--popover))",
           foreground: "hsl(var(--popover-foreground))",
@@ -65,10 +82,6 @@ export default {
         md: "var(--shadow-md)",
         lg: "var(--shadow-lg)",
       },
-      transitionProperty: {
-        smooth: "var(--transition-smooth)",
-        spring: "var(--transition-spring)",
-      },
       borderRadius: {
         lg: "var(--radius)",
         md: "calc(var(--radius) - 2px)",
@@ -76,25 +89,22 @@ export default {
       },
       keyframes: {
         "accordion-down": {
-          from: {
-            height: "0",
-          },
-          to: {
-            height: "var(--radix-accordion-content-height)",
-          },
+          from: { height: "0" },
+          to: { height: "var(--radix-accordion-content-height)" },
         },
         "accordion-up": {
-          from: {
-            height: "var(--radix-accordion-content-height)",
-          },
-          to: {
-            height: "0",
-          },
+          from: { height: "var(--radix-accordion-content-height)" },
+          to: { height: "0" },
+        },
+        "orb-breathe": {
+          "0%, 100%": { transform: "scale(1)", opacity: "0.35" },
+          "50%": { transform: "scale(1.16)", opacity: "0.12" },
         },
       },
       animation: {
         "accordion-down": "accordion-down 0.2s ease-out",
         "accordion-up": "accordion-up 0.2s ease-out",
+        "orb-breathe": "orb-breathe 3.6s ease-in-out infinite",
       },
     },
   },

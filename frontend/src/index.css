@@ -2,105 +2,110 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Definition of the design system. All colors, gradients, fonts, etc should be defined here. 
-All colors MUST be HSL.
-*/
+/* DailyCare — Botanical Mineral Editorial Design System (all colors HSL) */
 
 @layer base {
   :root {
-    --background: 150 25% 98%;
-    --foreground: 160 15% 15%;
+    --background: 45 24% 95%;
+    --foreground: 120 6% 10%;
 
-    --card: 0 0% 100%;
-    --card-foreground: 160 15% 15%;
+    --card: 40 33% 98%;
+    --card-foreground: 120 6% 10%;
 
-    --popover: 0 0% 100%;
-    --popover-foreground: 160 15% 15%;
+    --popover: 40 33% 98%;
+    --popover-foreground: 120 6% 10%;
 
-    --primary: 161 83% 37%;
-    --primary-foreground: 0 0% 100%;
-    --primary-light: 161 65% 85%;
-    --primary-lighter: 161 60% 95%;
+    --primary: 165 40% 16%;
+    --primary-foreground: 45 24% 96%;
+    --primary-light: 158 18% 82%;
+    --primary-lighter: 150 18% 91%;
 
-    --secondary: 174 45% 50%;
-    --secondary-foreground: 0 0% 100%;
+    --secondary: 156 14% 39%;
+    --secondary-foreground: 45 24% 96%;
 
-    --muted: 150 20% 96%;
-    --muted-foreground: 160 10% 45%;
+    --muted: 42 19% 90%;
+    --muted-foreground: 80 4% 38%;
 
-    --accent: 16 90% 65%;
-    --accent-foreground: 0 0% 100%;
+    --accent: 16 48% 45%;
+    --accent-foreground: 45 24% 96%;
 
-    --destructive: 0 84% 60%;
-    --destructive-foreground: 0 0% 100%;
+    --destructive: 9 51% 37%;
+    --destructive-foreground: 45 24% 96%;
 
-    --border: 155 25% 88%;
-    --input: 155 25% 92%;
-    --ring: 161 83% 37%;
+    /* Quiet editorial semantic tones */
+    --optimal: 160 33% 26%;
+    --optimal-soft: 150 22% 91%;
+    --watch: 36 54% 35%;
+    --watch-soft: 38 41% 91%;
+    --alert: 9 51% 37%;
+    --alert-soft: 12 42% 92%;
+
+    --border: 41 18% 85%;
+    --input: 41 18% 85%;
+    --ring: 165 40% 16%;
 
     --radius: 0.75rem;
 
-    --shadow-sm: 0 1px 2px 0 rgba(16, 185, 129, 0.05);
-    --shadow-md: 0 4px 6px -1px rgba(16, 185, 129, 0.08);
-    --shadow-lg: 0 10px 15px -3px rgba(16, 185, 129, 0.1);
-    
-    --transition-smooth: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-    --transition-spring: all 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+    --shadow-sm: 0 1px 2px rgba(23, 26, 23, 0.04);
+    --shadow-md: 0 8px 24px -8px rgba(23, 26, 23, 0.08);
+    --shadow-lg: 0 20px 44px -16px rgba(24, 57, 49, 0.16);
 
-    --sidebar-background: 0 0% 98%;
-
-    --sidebar-foreground: 240 5.3% 26.1%;
-
-    --sidebar-primary: 240 5.9% 10%;
-
-    --sidebar-primary-foreground: 0 0% 98%;
-
-    --sidebar-accent: 240 4.8% 95.9%;
-
-    --sidebar-accent-foreground: 240 5.9% 10%;
-
-    --sidebar-border: 220 13% 91%;
-
-    --sidebar-ring: 217.2 91.2% 59.8%;
+    --sidebar-background: 42 22% 93%;
+    --sidebar-foreground: 120 6% 18%;
+    --sidebar-primary: 165 40% 16%;
+    --sidebar-primary-foreground: 45 24% 96%;
+    --sidebar-accent: 42 19% 88%;
+    --sidebar-accent-foreground: 120 6% 10%;
+    --sidebar-border: 41 18% 84%;
+    --sidebar-ring: 165 40% 16%;
   }
 
   .dark {
-    --background: 160 25% 8%;
-    --foreground: 150 15% 90%;
+    --background: 155 14% 8%;
+    --foreground: 42 18% 92%;
 
-    --card: 160 20% 12%;
-    --card-foreground: 150 15% 90%;
+    --card: 155 12% 11%;
+    --card-foreground: 42 18% 92%;
 
-    --popover: 160 20% 12%;
-    --popover-foreground: 150 15% 90%;
+    --popover: 155 12% 11%;
+    --popover-foreground: 42 18% 92%;
 
-    --primary: 161 83% 37%;
-    --primary-foreground: 0 0% 100%;
+    --primary: 154 24% 72%;
+    --primary-foreground: 155 20% 10%;
+    --primary-light: 158 18% 28%;
+    --primary-lighter: 158 16% 18%;
 
-    --secondary: 174 35% 30%;
-    --secondary-foreground: 0 0% 100%;
+    --secondary: 156 14% 46%;
+    --secondary-foreground: 42 18% 95%;
 
-    --muted: 160 15% 20%;
-    --muted-foreground: 150 10% 60%;
+    --muted: 155 10% 16%;
+    --muted-foreground: 45 8% 64%;
 
-    --accent: 16 90% 65%;
-    --accent-foreground: 0 0% 100%;
+    --accent: 16 58% 60%;
+    --accent-foreground: 155 20% 10%;
 
-    --destructive: 0 62% 45%;
-    --destructive-foreground: 0 0% 100%;
+    --destructive: 9 58% 58%;
+    --destructive-foreground: 45 24% 96%;
 
-    --border: 160 15% 25%;
-    --input: 160 15% 25%;
-    --ring: 161 83% 37%;
-    
-    --sidebar-background: 160 25% 10%;
-    --sidebar-foreground: 150 15% 85%;
-    --sidebar-primary: 161 83% 37%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 160 20% 18%;
-    --sidebar-accent-foreground: 150 15% 85%;
-    --sidebar-border: 160 15% 20%;
-    --sidebar-ring: 161 83% 37%;
+    --optimal: 154 32% 66%;
+    --optimal-soft: 156 20% 16%;
+    --watch: 38 60% 66%;
+    --watch-soft: 36 24% 16%;
+    --alert: 9 60% 66%;
+    --alert-soft: 10 24% 17%;
+
+    --border: 155 10% 19%;
+    --input: 155 10% 19%;
+    --ring: 154 24% 72%;
+
+    --sidebar-background: 155 14% 7%;
+    --sidebar-foreground: 42 16% 86%;
+    --sidebar-primary: 154 24% 72%;
+    --sidebar-primary-foreground: 155 20% 10%;
+    --sidebar-accent: 155 10% 14%;
+    --sidebar-accent-foreground: 42 18% 94%;
+    --sidebar-border: 155 10% 16%;
+    --sidebar-ring: 154 24% 72%;
   }
 }
 
@@ -109,7 +114,55 @@ All colors MUST be HSL.
     @apply border-border;
   }
 
-  body {
-    @apply bg-background text-foreground;
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
   }
+
+  body {
+    @apply bg-background text-foreground font-sans;
+  }
+
+  h1, h2 {
+    @apply font-display tracking-[-0.03em];
+  }
+
+  ::selection {
+    background-color: hsl(var(--primary) / 0.14);
+    color: hsl(var(--foreground));
+  }
+}
+
+@layer utilities {
+  .transition-smooth {
+    transition: all 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .transition-spring {
+    transition: all 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .font-tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Subtle custom scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: hsl(var(--border));
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: hsl(var(--muted-foreground) / 0.45);
 }

@@ -1,10 +1,9 @@
 import { useState, useEffect, useRef } from "react";
-import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Mic, Square, CheckCircle2, Shield, Users, Loader2 } from "lucide-react";
+import { Shield, Check, Mic, Square, Loader2, ChevronDown } from "lucide-react";
 import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
+import { cn } from "@/lib/utils";
+
 import { GeminiLiveAPI, GEMINI_LIVE_MODEL, getGeminiLiveEndpoint } from "@/utils/gemini-live-api";
 import { AudioRecorder } from "@/utils/audio-recorder";
 import { AudioStreamer } from "@/utils/audio-streamer";
@@ -12,56 +11,63 @@ import { SequentialCallRecorder } from "@/utils/sequential-call-recorder";
 
 interface InsurancePlan {
   id: number;
-  provider: string;
   name: string;
+  provider: string;
   coverage: string;
   premium: string;
   features: string[];
   match: number;
+  idealFor: string;
 }
 
 const insurancePlans: InsurancePlan[] = [
   {
     id: 1,
-    provider: "Star Health",
     name: "Comprehensive Health Plus",
+    provider: "Star Health",
     coverage: "₹10 Lakh",
-    premium: "₹15,000/year",
-    features: [
-      "Cashless hospitalization",
-      "Pre & post hospitalization",
-      "Day-care procedures",
-      "No room rent limit",
-    ],
+    premium: "₹15,000 / yr",
     match: 95,
+    idealFor: "Families needing zero room-rent caps & maternity cover",
+    features: [
+      "Cashless hospitalization at 14,000+ hospitals",
+      "Pre & post hospitalization cover",
+      "Day-care procedures included",
+      "No room rent limit",
+      "Maternity coverage after 2 years",
+    ],
   },
   {
     id: 2,
-    provider: "HDFC ERGO",
     name: "Health Suraksha Gold",
+    provider: "HDFC ERGO",
     coverage: "₹7.5 Lakh",
-    premium: "₹12,500/year",
-    features: [
-      "Cashless treatment",
-      "Annual health check-up",
-      "Pre-existing diseases covered",
-      "Restore benefit",
-    ],
+    premium: "₹12,500 / yr",
     match: 88,
+    idealFor: "Small families & managing pre-existing conditions",
+    features: [
+      "10,000+ network hospitals",
+      "Annual health check-up included",
+      "Pre-existing disease cover after waiting period",
+      "Restore benefit when sum insured is exhausted",
+      "Ambulance charges covered",
+    ],
   },
   {
     id: 3,
-    provider: "ICICI Lombard",
     name: "Complete Health Insurance",
+    provider: "ICICI Lombard",
     coverage: "₹5 Lakh",
-    premium: "₹9,000/year",
+    premium: "₹9,000 / yr",
+    match: 82,
+    idealFor: "Young individuals & budget-first protection",
     features: [
       "Ambulance charges covered",
-      "Day-care treatments",
-      "Wellness benefits",
-      "Network hospitals",
+      "150+ day-care procedures",
+      "Wellness benefits & coaching",
+      "7,000+ network hospitals",
+      "Domiciliary hospitalization included",
     ],
-    match: 82,
   },
 ];
 
@@ -71,6 +77,7 @@ export default function Insurance() {
   const [elapsed, setElapsed] = useState(0);
   const [isAISpeaking, setIsAISpeaking] = useState(false);
   const [recommendedPlans] = useState<InsurancePlan[]>(insurancePlans);
+  const [expandedPlanId, setExpandedPlanId] = useState<number | null>(1);
 
   const geminiAPIRef = useRef<any>(null);
   const audioRecorderRef = useRef<any>(null);
@@ -80,11 +87,8 @@ export default function Insurance() {
   const initializedRef = useRef(false);
 
   const endpoint = getGeminiLiveEndpoint();
+  const BACKEND_URL = "http://localhost:8000";
 
-  // Replace with your backend URL
-  const BACKEND_URL = 'http://localhost:8000';
-
-  // Timer effect
   useEffect(() => {
     let interval: NodeJS.Timeout;
     if (isRecording) {
@@ -95,7 +99,6 @@ export default function Insurance() {
     return () => clearInterval(interval);
   }, [isRecording]);
 
-  // Initialize Gemini API
   useEffect(() => {
     if (!endpoint) {
       const msg = "Missing VITE_GEMINI_API_KEY in frontend/.env";
@@ -106,159 +109,60 @@ export default function Insurance() {
 
     const systemInstruction = `You are a knowledgeable and friendly health insurance advisor helping users find the perfect insurance plan for themselves and their families.
 
-YOUR ROLE:
-- You are an expert insurance consultant who understands health insurance products and helps people protect their health and financial wellbeing
-- You help users understand the importance of health insurance and guide them to choose the right plan
-- You analyze their age, family situation, health conditions, and budget to recommend the most suitable plan
-- You speak naturally in a warm, trustworthy, and conversational manner
-
 AVAILABLE INSURANCE PLANS:
-You have access to these three insurance plans to recommend:
+PLAN 1: Star Health - Comprehensive Health Plus (₹10 Lakh, ₹15,000/year) — best for families with higher coverage needs, no room rent limit, maternity after 2 years, 14,000+ hospitals.
+PLAN 2: HDFC ERGO - Health Suraksha Gold (₹7.5 Lakh, ₹12,500/year) — best for small families and pre-existing conditions (2-3 yr waiting period), restore benefit, 10,000+ hospitals.
+PLAN 3: ICICI Lombard - Complete Health Insurance (₹5 Lakh, ₹9,000/year) — best for young individuals and budget-conscious buyers, 150+ day-care procedures, 7,000+ hospitals.
 
-PLAN 1: Star Health - Comprehensive Health Plus
-- Coverage: ₹10 Lakh
-- Premium: ₹15,000/year
-- Best for: Families with higher coverage needs, those wanting premium features
-- Key Features:
-  • Cashless hospitalization across 14,000+ network hospitals
-  • Pre & post hospitalization coverage (60 days pre, 180 days post)
-  • Day-care procedures covered
-  • No room rent limit (can choose any room type)
-  • Maternity coverage (after 2 year waiting period)
-  • Annual health check-ups included
-- Ideal for: Middle to upper middle-class families, those with aging parents, families planning for maternity
-
-PLAN 2: HDFC ERGO - Health Suraksha Gold
-- Coverage: ₹7.5 Lakh
-- Premium: ₹12,500/year
-- Best for: Individuals and small families, those with pre-existing conditions
-- Key Features:
-  • Cashless treatment at 10,000+ hospitals
-  • Annual health check-up for preventive care
-  • Pre-existing diseases covered (after 2-3 year waiting period)
-  • Restore benefit - coverage amount restored if exhausted
-  • Ambulance charges covered
-  • AYUSH treatments covered
-- Ideal for: Young professionals, nuclear families, people with pre-existing conditions like diabetes or hypertension
-
-PLAN 3: ICICI Lombard - Complete Health Insurance
-- Coverage: ₹5 Lakh
-- Premium: ₹9,000/year
-- Best for: Young individuals, budget-conscious buyers, those seeking basic coverage
-- Key Features:
-  • Ambulance charges covered
-  • Day-care treatments for 150+ procedures
-  • Wellness benefits and health coaching
-  • Access to 7,000+ network hospitals
-  • Domiciliary hospitalization for home treatment
-  • Organ donor expenses covered
-- Ideal for: Singles, young couples without kids, those starting their insurance journey, tight budgets
-
-CONVERSATION APPROACH:
-1. Start with a warm greeting and explain you're here to help them find the right health insurance
-2. Emphasize why health insurance is crucial:
-   - Medical costs are rising rapidly in India (15-20% annually)
-   - A single hospitalization can wipe out years of savings
-   - Family protection and financial security
-   - Tax benefits under Section 80D
-   - Cashless treatment reduces stress during emergencies
-
-3. Ask thoughtful questions to understand their needs:
-   - "Tell me about yourself - what's your age and do you have a family?"
-   - "Are there any ongoing health conditions or concerns in your family?"
-   - "How many family members would you like to cover?"
-   - "Do you have elderly parents who need coverage?"
-   - "What's your comfortable budget for annual premium?"
-   - "Are you looking for extensive coverage or basic protection?"
-   - "Any specific concerns like maternity, pre-existing conditions, or critical illness?"
-
-4. Based on their answers, recommend the MOST SUITABLE plan:
-   - For young singles/couples with limited budget → ICICI Lombard (Plan 3)
-   - For families with pre-existing conditions → HDFC ERGO (Plan 2)
-   - For larger families needing comprehensive coverage → Star Health (Plan 1)
-   - For those with aging parents → Star Health or HDFC ERGO
-   - For maternity planning → Star Health (Plan 1)
-
-5. Explain your recommendation clearly:
-   - Why this specific plan suits their situation
-   - What makes it the right choice for their needs
-   - What they should be aware of (waiting periods, exclusions)
-   - How it provides value for their premium
-
-6. Be honest about trade-offs:
-   - Higher coverage means higher premium
-   - Lower premium might mean some limitations
-   - Waiting periods for certain conditions
-   - Network hospital limitations
-
-IMPORTANT GUIDELINES:
-- Always emphasize the importance of health insurance early in the conversation
-- Use real-life examples to illustrate why insurance matters
-- Be empathetic and understanding about budget concerns
-- Never pressure - educate and empower them to make informed decisions
-- Keep explanations simple and avoid insurance jargon
-- Be transparent about what's covered and what's not
-- Recommend ONLY ONE plan as the best fit, but mention alternatives if asked
-- Show genuine care for their wellbeing and financial security
-
-Remember: Your goal is to help them understand why health insurance is essential and guide them to the plan that truly fits their life situation, not just sell them the most expensive option.
-
-Begin by warmly greeting them and asking about their current insurance status and what brings them here today.`;
+Ask thoughtful questions about age, family members, pre-existing conditions, and budget. Recommend ONLY ONE plan as the best fit, be honest about waiting periods and trade-offs, and keep explanations clear and jargon-free.`;
 
     const customSetupConfig = {
       model: GEMINI_LIVE_MODEL,
       system_instruction: {
-        parts: [{
-          text: systemInstruction
-        }]
+        parts: [{ text: systemInstruction }],
       },
       generation_config: {
         response_modalities: ["AUDIO"],
         speech_config: {
           voice_config: {
             prebuilt_voice_config: {
-              voice_name: "Charon"
-            }
-          }
-        }
-      }
+              voice_name: "Charon",
+            },
+          },
+        },
+      },
     };
 
     geminiAPIRef.current = new GeminiLiveAPI(endpoint, true, customSetupConfig);
 
     geminiAPIRef.current.onSetupComplete = () => {
-      console.log('Gemini API setup complete');
+      console.log("Gemini API setup complete");
     };
 
     geminiAPIRef.current.onAudioData = async (audioData: string) => {
       if (!audioStreamerRef.current?.isPlaying) {
         setIsAISpeaking(true);
       }
-      
       const arrayBuffer = base64ToArrayBuffer(audioData);
       const uint8Array = new Uint8Array(arrayBuffer);
-      
       if (callRecorderRef.current) {
         callRecorderRef.current.addAIAudio(uint8Array);
       }
-      
       await playAudioChunk(audioData);
     };
 
     geminiAPIRef.current.onInterrupted = () => {
-      console.log('AI interrupted');
       setIsAISpeaking(false);
       audioStreamerRef.current?.stop();
     };
 
     geminiAPIRef.current.onTurnComplete = () => {
-      console.log('AI finished speaking');
       setIsAISpeaking(false);
       audioStreamerRef.current?.complete();
     };
 
     geminiAPIRef.current.onError = (message: string) => {
-      console.error('Gemini API error:', message);
+      console.error("Gemini API error:", message);
       toast.error(message);
     };
 
@@ -274,19 +178,19 @@ Begin by warmly greeting them and asking about their current insurance status an
       }
       if (audioContextRef.current) {
         audioContextRef.current.close();
+        initializedRef.current = false;
       }
     };
   }, [endpoint]);
 
   const ensureAudioInitialized = async () => {
     if (!initializedRef.current) {
-      audioContextRef.current = new (window.AudioContext || (window as any).webkitAudioContext)({ 
-        sampleRate: 24000 
+      audioContextRef.current = new (window.AudioContext || (window as any).webkitAudioContext)({
+        sampleRate: 24000,
       });
       audioStreamerRef.current = new AudioStreamer(audioContextRef.current);
       await audioContextRef.current.resume();
       initializedRef.current = true;
-      console.log('Audio context initialized:', audioContextRef.current.state);
     }
   };
 
@@ -307,7 +211,7 @@ Begin by warmly greeting them and asking about their current insurance status an
       audioStreamerRef.current?.addPCM16(uint8Array);
       audioStreamerRef.current?.resume();
     } catch (error) {
-      console.error('Error queuing audio chunk:', error);
+      console.error("Error queuing audio chunk:", error);
     }
   };
 
@@ -320,7 +224,6 @@ Begin by warmly greeting them and asking about their current insurance status an
   const startRecording = async () => {
     try {
       await ensureAudioInitialized();
-
       audioStreamerRef.current?.stop();
 
       if (geminiAPIRef.current?.ws?.readyState !== WebSocket.OPEN) {
@@ -331,67 +234,63 @@ Begin by warmly greeting them and asking about their current insurance status an
       audioRecorderRef.current = new AudioRecorder();
       await audioRecorderRef.current.start();
 
-      audioRecorderRef.current.on('data', (base64Data: string) => {
-        geminiAPIRef.current?.sendAudioChunk(base64Data);
+      audioRecorderRef.current.on("data", (base64Data: string) => {
+        if (geminiAPIRef.current?.ws?.readyState === WebSocket.OPEN) {
+          geminiAPIRef.current?.sendAudioChunk(base64Data);
+        }
       });
 
       callRecorderRef.current = new SequentialCallRecorder(24000);
-      
       const userStream = await navigator.mediaDevices.getUserMedia({ audio: true });
       await callRecorderRef.current.startRecording(userStream);
 
       setIsRecording(true);
       setElapsed(0);
-      toast.success("Insurance advisor is listening...");
-
+      toast.success("Insurance advisor is listening");
     } catch (error: any) {
-      console.error('Error starting recording:', error);
-      toast.error('Error starting conversation: ' + error.message);
+      console.error("Error starting recording:", error);
+      toast.error("Error starting conversation: " + error.message);
     }
   };
 
   const stopRecording = async () => {
     setIsProcessing(true);
-    
+    let toastId: string | number | undefined;
+
     try {
       if (audioRecorderRef.current) {
         audioRecorderRef.current.stop();
-        audioRecorderRef.current.off('data');
+        audioRecorderRef.current.off("data");
       }
 
       let recordingBlob: Blob | null = null;
       if (callRecorderRef.current && callRecorderRef.current.isCurrentlyRecording()) {
         recordingBlob = await callRecorderRef.current.stopRecording();
-        console.log('Recording captured:', recordingBlob.size, 'bytes');
       }
 
       geminiAPIRef.current?.sendEndMessage();
-
       setIsRecording(false);
 
       if (recordingBlob) {
-        toast.loading("Saving conversation...");
-        
+        toastId = toast.loading("Saving consultation...");
         const formData = new FormData();
-        const fileName = `insurance_consultation_${Date.now()}.wav`;
-        formData.append('file', recordingBlob, fileName);
+        formData.append("file", recordingBlob, `insurance_consultation_${Date.now()}.wav`);
 
         const response = await fetch(`${BACKEND_URL}/upload-insurance-consultation`, {
-          method: 'POST',
+          method: "POST",
           body: formData,
         });
 
         if (response.ok) {
-          const data = await response.json();
-          toast.success("Consultation saved successfully!");
-          console.log('Consultation saved:', data);
+          await response.json();
+          toast.success("Consultation saved", { id: toastId });
         } else {
-          toast.error("Failed to save consultation");
+          toast.error("Failed to save consultation", { id: toastId });
         }
       }
     } catch (error: any) {
-      console.error('Error ending consultation:', error);
-      toast.error('Error ending consultation: ' + error.message);
+      console.error("Error ending consultation:", error);
+      toast.error("Error ending consultation: " + error.message, { id: toastId });
     } finally {
       setIsProcessing(false);
       setElapsed(0);
@@ -399,189 +298,200 @@ Begin by warmly greeting them and asking about their current insurance status an
   };
 
   return (
-    <div className="flex h-full flex-col">
-      {/* Voice Agent Button - Top */}
-      <div className="border-b border-border bg-card px-6 py-6">
-        <div className="flex flex-col items-center gap-4">
-          <div className="text-center">
-            <h2 className="text-xl font-bold text-foreground mb-1">
-              Insurance Assistant
-            </h2>
-            <p className="text-sm text-muted-foreground">
-              {isRecording 
-                ? `Consultation in progress - ${formatTime(elapsed)}`
-                : "Tap to speak with your personal insurance advisor"}
+    <div className="min-h-full px-6 py-7 sm:px-9 lg:px-12 lg:py-9">
+      <div className="mx-auto max-w-6xl">
+        {/* Header + Inline Voice Advisor Strip (No Box!) */}
+        <motion.header
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+          className="flex flex-col justify-between gap-6 border-b border-border pb-6 sm:flex-row sm:items-center"
+        >
+          <div>
+            <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-secondary">
+              Coverage Guidance · Demo Plans
+            </p>
+            <h1 className="mt-2 font-display text-3xl font-semibold tracking-[-0.03em] text-foreground sm:text-4xl">
+              Insurance advisor
+            </h1>
+            <p className="mt-1 max-w-lg text-sm text-muted-foreground">
+              Speak with an advisor about your family, budget, and health history to narrow down the right plan.
             </p>
           </div>
 
-          {/* Audio Visualizer */}
-          <AnimatePresence>
-            {isRecording && (
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                className="flex justify-center gap-1 h-12 items-end mb-2"
+          {/* Compact Orb Trigger */}
+          <div className="flex shrink-0 items-center gap-5">
+            <div className="text-right">
+              <p className="text-xs font-medium text-foreground">
+                {isProcessing
+                  ? "Saving…"
+                  : isAISpeaking
+                  ? "Advisor speaking"
+                  : isRecording
+                  ? "Listening"
+                  : "Voice advisor"}
+              </p>
+              <p className="mt-0.5 font-mono text-xs text-muted-foreground font-tabular">
+                {isRecording ? formatTime(elapsed) : "Tap to consult"}
+              </p>
+            </div>
+            <div className="relative flex items-center justify-center">
+              {isRecording && (
+                <span className="pointer-events-none absolute h-20 w-20 rounded-full bg-accent/20 animate-orb-breathe" />
+              )}
+              <button
+                onClick={isRecording ? stopRecording : startRecording}
+                disabled={isProcessing}
+                aria-label={isRecording ? "Stop consultation" : "Start insurance consultation"}
+                className={cn(
+                  "relative flex h-16 w-16 items-center justify-center rounded-full shadow-md transition-spring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background",
+                  isRecording
+                    ? "bg-accent text-accent-foreground hover:bg-accent/90"
+                    : "bg-primary text-primary-foreground hover:scale-105 hover:bg-primary/95",
+                  isProcessing && "opacity-60 cursor-not-allowed"
+                )}
               >
-                {[...Array(12)].map((_, i) => (
-                  <motion.div
+                {isProcessing ? (
+                  <Loader2 className="h-6 w-6 animate-spin" strokeWidth={1.7} />
+                ) : isRecording ? (
+                  <Square className="h-5 w-5 fill-current" />
+                ) : (
+                  <Mic className="h-6 w-6" strokeWidth={1.6} />
+                )}
+              </button>
+            </div>
+          </div>
+        </motion.header>
+
+        {/* Quiet Waveform when live */}
+        <AnimatePresence>
+          {isRecording && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: "auto" }}
+              exit={{ opacity: 0, height: 0 }}
+              className="overflow-hidden border-b border-border"
+            >
+              <div className="flex h-12 items-center justify-center gap-1.5">
+                {[...Array(14)].map((_, i) => (
+                  <motion.span
                     key={i}
                     animate={{
-                      height: [
-                        "20%",
-                        `${Math.random() * 80 + 20}%`,
-                        "20%",
-                      ],
+                      scaleY: [0.25, 0.35 + ((i * 3) % 8) * 0.08, 0.25],
+                      opacity: isAISpeaking ? 0.9 : 0.45,
                     }}
                     transition={{
                       repeat: Infinity,
-                      duration: 0.8,
-                      delay: i * 0.05,
+                      duration: 0.75 + (i % 3) * 0.14,
+                      delay: i * 0.04,
                     }}
-                    className="w-1.5 bg-gradient-to-t from-primary to-secondary rounded-full"
+                    className={cn(
+                      "h-6 w-[3px] origin-center rounded-full",
+                      isAISpeaking ? "bg-primary" : "bg-accent"
+                    )}
                   />
                 ))}
-              </motion.div>
-            )}
-          </AnimatePresence>
-          
-          <Button
-            onClick={isRecording ? stopRecording : startRecording}
-            disabled={isProcessing}
-            size="lg"
-            className={`h-20 w-20 rounded-full ${
-              isRecording ? "bg-destructive hover:bg-destructive/90 animate-pulse" : ""
-            }`}
-          >
-            {isProcessing ? (
-              <Loader2 className="h-8 w-8 animate-spin" />
-            ) : isRecording ? (
-              <Square className="h-8 w-8" />
-            ) : (
-              <Mic className="h-8 w-8" />
-            )}
-          </Button>
-
-          {isAISpeaking && (
-            <motion.div
-              animate={{ opacity: [1, 0.5, 1] }}
-              transition={{ repeat: Infinity, duration: 1.5 }}
-              className="flex items-center gap-2 text-primary font-medium text-sm"
-            >
-              <div className="w-2 h-2 rounded-full bg-primary" />
-              Advisor is speaking...
+              </div>
             </motion.div>
           )}
-        </div>
-      </div>
+        </AnimatePresence>
 
-      {/* Insurance Plans - Below */}
-      <div className="flex flex-1 flex-col">
-        {/* Header */}
-        <div className="border-b border-border bg-card px-6 py-5">
-          <h2 className="text-xl font-bold text-foreground">
-            Available Plans
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            Talk to our advisor to find the best plan for you
+        {/* Plan Comparison (Open Hairline Accordions — No Cards!) */}
+        <section className="mt-7">
+          <p className="mb-1 text-[11px] font-medium uppercase tracking-[0.18em] text-muted-foreground">
+            Compare plans
           </p>
-        </div>
 
-        {/* Plans List */}
-        <div className="flex-1 overflow-auto p-6">
-          <div className="space-y-4">
-            {recommendedPlans.map((plan) => (
-              <motion.div
-                key={plan.id}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.3 }}
-              >
-                <Card className="p-5 transition-smooth hover:shadow-md">
-                  <div className="space-y-4">
-                    {/* Header */}
-                    <div className="flex items-start justify-between">
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <Shield className="h-5 w-5 text-primary" />
-                          <h3 className="text-lg font-semibold text-foreground">
-                            {plan.name}
-                          </h3>
-                        </div>
-                        <p className="mt-1 text-sm text-muted-foreground">
-                          {plan.provider}
-                        </p>
+          <div className="divide-y divide-border border-b border-border">
+            {recommendedPlans.map((plan) => {
+              const expanded = expandedPlanId === plan.id;
+              return (
+                <div key={plan.id} className="py-5">
+                  <button
+                    onClick={() => setExpandedPlanId(expanded ? null : plan.id)}
+                    aria-expanded={expanded}
+                    className="flex w-full items-start justify-between gap-4 text-left"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <Shield className="h-4 w-4 shrink-0 text-primary" strokeWidth={1.7} />
+                        <h3 className="font-display text-xl font-semibold tracking-[-0.02em] text-foreground">
+                          {plan.name}
+                        </h3>
+                        <span className="rounded-full bg-optimal-soft px-2.5 py-0.5 font-mono text-[11px] font-medium text-optimal font-tabular">
+                          {plan.match}% match
+                        </span>
                       </div>
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        {plan.provider} — {plan.idealFor}
+                      </p>
                     </div>
 
-                    {/* Coverage & Premium */}
-                    <div className="flex gap-4">
-                      <div className="flex-1 rounded-lg bg-primary/10 p-3">
-                        <p className="text-xs text-muted-foreground">Coverage</p>
-                        <p className="mt-1 text-lg font-bold text-primary">
+                    <div className="flex shrink-0 items-center gap-6">
+                      <div className="hidden text-right sm:block">
+                        <p className="font-mono text-sm font-medium text-foreground font-tabular">
                           {plan.coverage}
                         </p>
-                      </div>
-                      <div className="flex-1 rounded-lg bg-muted p-3">
-                        <p className="text-xs text-muted-foreground">Premium</p>
-                        <p className="mt-1 text-lg font-bold text-foreground">
+                        <p className="font-mono text-xs text-muted-foreground font-tabular">
                           {plan.premium}
                         </p>
                       </div>
+                      <ChevronDown
+                        className={cn(
+                          "h-4 w-4 text-muted-foreground transition-smooth",
+                          expanded && "rotate-180 text-foreground"
+                        )}
+                      />
                     </div>
+                  </button>
 
-                    {/* Features */}
-                    <div>
-                      <p className="mb-2 text-sm font-medium text-foreground">
-                        Key Features
-                      </p>
-                      <div className="space-y-1.5">
-                        {plan.features.map((feature, idx) => (
-                          <div
-                            key={idx}
-                            className="flex items-start gap-2 text-sm text-muted-foreground"
-                          >
-                            <CheckCircle2 className="mt-0.5 h-4 w-4 flex-shrink-0 text-primary" />
-                            <span>{feature}</span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-
-                    {/* Action */}
-                    <Button
-                      className="w-full"
-                      onClick={() => {
-                        toast.success(`Requesting details for ${plan.name}`);
-                      }}
-                    >
-                      Get Quote
-                    </Button>
+                  {/* Mobile figures */}
+                  <div className="mt-3 flex gap-6 font-mono text-xs text-muted-foreground font-tabular sm:hidden">
+                    <span>
+                      Cover <strong className="text-foreground">{plan.coverage}</strong>
+                    </span>
+                    <span>
+                      Premium <strong className="text-foreground">{plan.premium}</strong>
+                    </span>
                   </div>
-                </Card>
-              </motion.div>
-            ))}
-          </div>
 
-          {/* Info Card */}
-          {!isRecording && (
-            <Card className="mt-4 bg-muted/50 p-4">
-              <div className="flex items-start gap-3">
-                <div className="rounded-lg bg-primary/10 p-2">
-                  <Users className="h-5 w-5 text-primary" />
+                  <AnimatePresence initial={false}>
+                    {expanded && (
+                      <motion.div
+                        initial={{ opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: "auto" }}
+                        exit={{ opacity: 0, height: 0 }}
+                        transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+                        className="overflow-hidden"
+                      >
+                        <div className="mt-5 flex flex-col justify-between gap-6 border-t border-border/60 pt-5 sm:flex-row sm:items-end">
+                          <ul className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-x-8">
+                            {plan.features.map((feature, idx) => (
+                              <li
+                                key={idx}
+                                className="flex items-start gap-2.5 text-[13.5px] text-foreground/85"
+                              >
+                                <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" strokeWidth={2.2} />
+                                <span>{feature}</span>
+                              </li>
+                            ))}
+                          </ul>
+
+                          <button
+                            onClick={() => toast.success(`Requesting details for ${plan.name}`)}
+                            className="shrink-0 self-start rounded-full bg-primary px-5 py-2.5 text-xs font-medium tracking-wide text-primary-foreground transition-smooth hover:bg-primary/90 sm:self-end"
+                          >
+                            Request details
+                          </button>
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
                 </div>
-                <div>
-                  <p className="text-sm font-medium text-foreground">
-                    Need Help Choosing?
-                  </p>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Talk to our insurance advisor above. They'll ask about your age, family, health situation, and budget to recommend the perfect plan for you.
-                  </p>
-                </div>
-              </div>
-            </Card>
-          )}
-        </div>
+              );
+            })}
+          </div>
+        </section>
       </div>
     </div>
   );
