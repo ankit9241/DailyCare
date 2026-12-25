@@ -508,13 +508,11 @@ async def get_latest_overall_report(db: Session = Depends(get_db)):
             .first()
         
         if not latest_report:
-            return JSONResponse(
-                status_code=404,
-                content={
-                    "error": "No overall report found",
-                    "message": "No overall reports have been generated yet"
-                }
-            )
+            return {
+                "exists": False,
+                "pdf_file_path": None,
+                "message": "No overall reports have been generated yet"
+            }
         
         return {
             "id": latest_report.id,
