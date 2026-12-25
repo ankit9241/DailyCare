@@ -100,7 +100,14 @@ export default function UploadComponent() {
       });
 
       if (!response.ok) {
-        throw new Error(`Upload failed: ${response.statusText}`);
+        let errorMessage = `Upload failed: ${response.statusText}`;
+        try {
+          const errorData = await response.json();
+          errorMessage = errorData.message || errorData.error || errorMessage;
+        } catch {
+          // ignore non-JSON error body
+        }
+        throw new Error(errorMessage);
       }
 
       const result = await response.json();
@@ -110,9 +117,9 @@ export default function UploadComponent() {
         `${classificationType === "prescription" ? "Prescription" : "Lab report"} processed and saved`
       );
       console.log("Processing result:", result);
-    } catch (error) {
+    } catch (error: any) {
       console.error("Upload error:", error);
-      toast.error("Failed to upload and process document");
+      toast.error(error?.message || "Failed to upload and process document");
     } finally {
       setIsProcessing(false);
       setPendingFile(null);

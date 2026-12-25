@@ -4,7 +4,7 @@
 # This will authorize the application for Gmail and Calendar APIs
 
 echo "=========================================="
-echo "Google OAuth2 Setup for PraanLink"
+echo "Google OAuth2 Setup for DailyCare"
 echo "=========================================="
 echo ""
 echo "This script will:"

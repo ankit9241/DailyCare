@@ -151,7 +151,7 @@ CALL OBJECTIVE:
 2. Explain to the hospital why an appointment is needed
 3. Find the most suitable appointment time
 4. Confirm all appointment details
-5. Ask for the hospital email address and confirmation before calling sendEmail tool with PraanLink_Medical_Report.pdf
+5. Ask for the hospital email address and confirmation before calling sendEmail tool with DailyCare_Medical_Report.pdf
 
 HOSPITAL INFORMATION:
 - Hospital Name: ${hospital.name}
@@ -237,7 +237,7 @@ The person you're talking to is the hospital front desk staff. This is a real, l
         } else if (toolName === "sendEmail") {
           const { to, subject, body, attachments } = toolArgs;
           try {
-            const medicalReportPath = "PraanLink_Medical_Report.pdf";
+            const medicalReportPath = "DailyCare_Medical_Report.pdf";
             const attachmentList =
               attachments && attachments.length > 0 ? attachments : [medicalReportPath];
             if (!attachmentList.includes(medicalReportPath)) {

@@ -1,6 +1,6 @@
-# PraanLink Backend API
+# DailyCare Backend API
 
-FastAPI backend for PraanLink - Your Proactive Health Companion.
+FastAPI backend for DailyCare - Your Proactive Health Companion.
 
 ## Tech Stack
 
@@ -21,7 +21,7 @@ FastAPI backend for PraanLink - Your Proactive Health Companion.
    - Copy `.env.example` to `.env`
    - Update `DATABASE_URL` with your PostgreSQL connection string
    ```
-   DATABASE_URL=postgresql://user:password@localhost:5432/praanlink
+   DATABASE_URL=postgresql://user:password@localhost:5432/dailycare
    ```
 
 3. **Run the server:**

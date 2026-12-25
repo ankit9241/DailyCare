@@ -1,15 +1,19 @@
 # summarize.py
+import os
 import requests
 import json
 import re
 from typing import Dict, Any, List
 import logging
 import uuid
+from dotenv import load_dotenv
+
+load_dotenv()
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-ADK_SERVER_URL = "http://localhost:5010"
+ADK_SERVER_URL = os.getenv("ADK_SERVER_URL", "http://localhost:5010")
 
 
 def call_agent(agent_name: str, transcript: Dict[str, Any]) -> Dict[str, Any]:
@@ -128,12 +132,16 @@ def summarize_checkin_text(transcript: Dict[str, Any]) -> Dict[str, Any]:
 
     response = call_agent("conversation_summarizer_agent", transcript)
     print("This is the response: ", response)
+    if isinstance(response, dict) and "error" in response:
+        logger.error(f"Summarizer agent failed: {response}")
+        raise RuntimeError(response.get("error", "Summarizer agent failed"))
+
     extracted_jsons = extract_json_from_text(response)
 
     if not extracted_jsons:
         print("No structured JSON found in summarizer response")
         return {
-            "summary": None,
+            "summary": {},
             "raw_response": response,
             "status": "no_json_found"
         }

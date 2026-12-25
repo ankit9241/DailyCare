@@ -6,7 +6,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-DATABASE_URL = os.getenv("DATABASE_URL", "postgresql://user:password@localhost:5432/praanlink")
+DATABASE_URL = os.getenv("DATABASE_URL", "postgresql://user:password@localhost:5432/dailycare")
 
 engine = create_engine(
     DATABASE_URL,

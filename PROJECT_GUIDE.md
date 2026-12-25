@@ -167,19 +167,19 @@ Interview mein jab koi puche *"What was a tough bug you debugged?"*, ye real sto
 ### Demo se 5 minute pehle check karo:
 - [ ] **Terminal 1 (ADK `:5010`):**
   ```powershell
-  cd c:\Users\ankit\Desktop\PraanLink\ai-pipeline
+  cd c:\Users\ankit\Desktop\DailyCare\ai-pipeline
   .\.venv\Scripts\Activate.ps1
   adk api_server --allow_origins=http://localhost:8000 --host=0.0.0.0 --port=5010
   ```
 - [ ] **Terminal 2 (Backend `:8000`):**
   ```powershell
-  cd c:\Users\ankit\Desktop\PraanLink\backend
+  cd c:\Users\ankit\Desktop\DailyCare\backend
   .\venv\Scripts\Activate.ps1
   python main.py
   ```
 - [ ] **Terminal 3 (Frontend `:8080`):**
   ```powershell
-  cd c:\Users\ankit\Desktop\PraanLink\frontend
+  cd c:\Users\ankit\Desktop\DailyCare\frontend
   npm run dev
   ```
 - [ ] Quick health check: `Invoke-RestMethod http://localhost:8000/health` → `status: healthy`

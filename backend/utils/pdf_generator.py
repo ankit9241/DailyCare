@@ -242,7 +242,7 @@ def create_header_footer(canvas, doc):
     # Header
     canvas.setFont('Helvetica-Bold', 10)
     canvas.setFillColor(colors.HexColor(PRIMARY_COLOR))
-    canvas.drawString(inch, A4[1] - 0.6*inch, "PraanLink Medical Report")
+    canvas.drawString(inch, A4[1] - 0.6*inch, "DailyCare Medical Report")
     
     # Header line
     canvas.setStrokeColor(colors.HexColor(PRIMARY_COLOR))
@@ -392,7 +392,7 @@ def generate_medical_report_pdf(json_data: Dict[str, Any], output_pdf: str, char
     
     # Title Page
     story.append(Spacer(1, 1.5*inch))
-    story.append(Paragraph("PraanLink", title_style))
+    story.append(Paragraph("DailyCare", title_style))
     story.append(Spacer(1, 0.2*inch))
     story.append(Paragraph("Medical Report", title_style))
     story.append(Spacer(1, 0.3*inch))

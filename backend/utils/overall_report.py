@@ -1,4 +1,5 @@
 import os
+import time
 from dotenv import load_dotenv
 import json
 import re
@@ -20,70 +21,89 @@ logger = logging.getLogger(__name__)
 ADK_SERVER_URL = os.getenv("ADK_SERVER_URL", "http://localhost:5010")
 
 
-def call_agent(agent_name: str, input_data: str) -> Dict[str, Any]:
+def call_agent(agent_name: str, input_data: str, max_attempts: int = 3) -> Dict[str, Any]:
     """
-    Call a single ADK agent API (session creation + /run request).
+    Call a single ADK agent API (session creation + /run request) with retry
+    for transient upstream 500/502/503/504 errors (e.g. Gemini demand spikes).
     """
-    try:
-        logger.info(f"Calling {agent_name} at {ADK_SERVER_URL}")
+    retry_delays = (2, 5)
+    last_error: Dict[str, Any] = {"error": f"{agent_name} run failed"}
 
-        user_id = "u_backend"
-        session_id = f"s_{uuid.uuid4().hex[:8]}"
+    for attempt in range(1, max_attempts + 1):
+        try:
+            logger.info(f"Calling {agent_name} at {ADK_SERVER_URL} (attempt {attempt}/{max_attempts})")
 
-        # Step 1: Create session
-        session_endpoint = f"{ADK_SERVER_URL}/apps/{agent_name}/users/{user_id}/sessions/{session_id}"
-        session_payload = {"state": {}}
+            user_id = "u_backend"
+            session_id = f"s_{uuid.uuid4().hex[:8]}"
 
-        session_resp = requests.post(
-            session_endpoint,
-            json=session_payload,
-            headers={"Content-Type": "application/json"},
-            timeout=60
-        )
+            # Step 1: Create session
+            session_endpoint = f"{ADK_SERVER_URL}/apps/{agent_name}/users/{user_id}/sessions/{session_id}"
+            session_payload = {"state": {}}
 
-        if session_resp.status_code != 200:
-            return {
-                "error": f"Session creation failed for {agent_name}",
-                "details": session_resp.text
+            session_resp = requests.post(
+                session_endpoint,
+                json=session_payload,
+                headers={"Content-Type": "application/json"},
+                timeout=60
+            )
+
+            if session_resp.status_code != 200:
+                last_error = {
+                    "error": f"Session creation failed for {agent_name}",
+                    "details": session_resp.text
+                }
+                if session_resp.status_code in (500, 502, 503, 504) and attempt < max_attempts:
+                    time.sleep(retry_delays[min(attempt - 1, len(retry_delays) - 1)])
+                    continue
+                return last_error
+
+            logger.info(f"Session created for {agent_name}: {session_id}")
+
+            # Step 2: Run with input data
+            payload = {
+                "app_name": agent_name,
+                "user_id": user_id,
+                "session_id": session_id,
+                "new_message": {
+                    "role": "user",
+                    "parts": [{"text": input_data}]
+                }
             }
 
-        logger.info(f"Session created for {agent_name}: {session_id}")
+            run_response = requests.post(
+                f"{ADK_SERVER_URL}/run",
+                json=payload,
+                headers={"Content-Type": "application/json"},
+                timeout=600
+            )
 
-        # Step 2: Run with input data
-        payload = {
-            "app_name": agent_name,
-            "user_id": user_id,
-            "session_id": session_id,
-            "new_message": {
-                "role": "user",
-                "parts": [{"text": input_data}]
-            }
-        }
+            if run_response.status_code != 200:
+                last_error = {
+                    "error": f"{agent_name} run failed",
+                    "details": run_response.text
+                }
+                if run_response.status_code in (500, 502, 503, 504) and attempt < max_attempts:
+                    logger.warning(f"{agent_name} returned {run_response.status_code}; retrying...")
+                    time.sleep(retry_delays[min(attempt - 1, len(retry_delays) - 1)])
+                    continue
+                return last_error
 
-        run_response = requests.post(
-            f"{ADK_SERVER_URL}/run",
-            json=payload,
-            headers={"Content-Type": "application/json"},
-            timeout=600
-        )
+            logger.info(f"{agent_name} completed successfully")
+            return run_response.json()
 
-        if run_response.status_code != 200:
-            return {
-                "error": f"{agent_name} run failed",
-                "details": run_response.text
-            }
+        except requests.exceptions.Timeout:
+            last_error = {"error": f"{agent_name} request timed out"}
 
-        logger.info(f"{agent_name} completed successfully")
-        return run_response.json()
+        except requests.exceptions.RequestException as e:
+            last_error = {"error": f"{agent_name} request failed: {str(e)}"}
 
-    except requests.exceptions.Timeout:
-        return {"error": f"{agent_name} request timed out"}
+        except json.JSONDecodeError:
+            last_error = {"error": f"{agent_name} returned invalid JSON"}
 
-    except requests.exceptions.RequestException as e:
-        return {"error": f"{agent_name} request failed: {str(e)}"}
+        if attempt < max_attempts:
+            time.sleep(retry_delays[min(attempt - 1, len(retry_delays) - 1)])
 
-    except json.JSONDecodeError:
-        return {"error": f"{agent_name} returned invalid JSON"}
+    return last_error
 
 
 def extract_json_from_text(data: Any) -> List[Dict[str, Any]]:

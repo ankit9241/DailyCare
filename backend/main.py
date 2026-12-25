@@ -31,8 +31,8 @@ async def lifespan(app: FastAPI):
     pass
 
 app = FastAPI(
-    title="PraanLink API",
-    description="Backend API for PraanLink - Your Proactive Health Companion",
+    title="DailyCare API",
+    description="Backend API for DailyCare - Your Proactive Health Companion",
     version="1.0.0",
     lifespan=lifespan
 )
@@ -168,7 +168,7 @@ app.include_router(appointments.router)
 @app.get("/")
 def root():
     return {
-        "message": "Welcome to PraanLink API",
+        "message": "Welcome to DailyCare API",
         "version": "1.0.0",
         "docs": "/docs"
     }

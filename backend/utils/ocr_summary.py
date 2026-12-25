@@ -1,6 +1,7 @@
 import os
 from dotenv import load_dotenv
-import google.generativeai as genai
+from google import genai
+from google.genai import types
 import json
 import re
 import requests
@@ -14,15 +15,16 @@ load_dotenv()
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-# Configure Gemini API securely
+# Configure Gemini API securely using the modern google-genai SDK
 API_KEY = os.getenv("GEMINI_API_KEY")
 if not API_KEY:
     raise ValueError("Missing GEMINI_API_KEY in .env file")
 
-genai.configure(api_key=API_KEY)
+client = genai.Client(api_key=API_KEY)
 
-# Load ADK server URL
+# Load ADK server URL & OCR model
 ADK_SERVER_URL = os.getenv("ADK_SERVER_URL", "http://localhost:5010")
+OCR_MODEL = os.getenv("GEMINI_OCR_MODEL", "gemini-3.5-flash-lite")
 
 
 def prep_image(image_path: str, display_name: str = "UploadedImage"):
@@ -30,7 +32,10 @@ def prep_image(image_path: str, display_name: str = "UploadedImage"):
     Uploads a local file to Gemini file storage and returns the uploaded file object.
     """
     try:
-        sample_file = genai.upload_file(path=image_path, display_name=display_name)
+        sample_file = client.files.upload(
+            file=image_path,
+            config=types.UploadFileConfig(display_name=display_name),
+        )
         logger.info(f"Uploaded file '{sample_file.display_name}' as: {sample_file.uri}")
         return sample_file
     except Exception as e:
@@ -38,7 +43,17 @@ def prep_image(image_path: str, display_name: str = "UploadedImage"):
         raise
 
 
-def extract_text_from_image(uploaded_file, model_name: str = "gemini-2.0-flash-exp"):
+def cleanup_uploaded_file(uploaded_file) -> None:
+    """Best-effort deletion of a temporary file uploaded to Gemini."""
+    if not uploaded_file or not getattr(uploaded_file, "name", None):
+        return
+    try:
+        client.files.delete(name=uploaded_file.name)
+    except Exception as e:
+        logger.warning(f"Could not delete temporary Gemini file {uploaded_file.name}: {e}")
+
+
+def extract_text_from_image(uploaded_file, model_name: str = OCR_MODEL):
     """
     Call Gemini to extract text verbatim from the uploaded image.
     Returns the extracted text as a string.
@@ -53,8 +68,10 @@ def extract_text_from_image(uploaded_file, model_name: str = "gemini-2.0-flash-e
     )
 
     try:
-        model = genai.GenerativeModel(model_name=model_name)
-        response = model.generate_content([uploaded_file, prompt])
+        response = client.models.generate_content(
+            model=model_name,
+            contents=[uploaded_file, prompt],
+        )
 
         # Extract text from response
         raw_text = None
@@ -192,6 +209,7 @@ def process_prescription(image_path: str) -> Dict[str, Any]:
     2. Send extracted text to prescription_agent
     3. Return structured prescription data
     """
+    uploaded_file = None
     try:
         logger.info(f"Processing prescription: {image_path}")
 
@@ -203,6 +221,12 @@ def process_prescription(image_path: str) -> Dict[str, Any]:
 
         # Step 2: Call prescription agent
         agent_response = call_agent("prescription_agent", extracted_text)
+        if isinstance(agent_response, dict) and "error" in agent_response:
+            return {
+                "error": agent_response.get("error"),
+                "details": agent_response.get("details", ""),
+                "status": "failed",
+            }
 
         # Step 3: Extract structured JSON
         extracted_jsons = extract_json_from_text(agent_response)
@@ -210,10 +234,11 @@ def process_prescription(image_path: str) -> Dict[str, Any]:
         if not extracted_jsons:
             logger.warning("No structured JSON found in prescription agent response")
             return {
+                "error": "No structured JSON found in prescription agent response",
                 "ocr_text": extracted_text,
                 "structured_data": None,
                 "raw_response": agent_response,
-                "status": "no_json_found"
+                "status": "failed",
             }
 
         prescription_data = extracted_jsons[0]
@@ -231,6 +256,8 @@ def process_prescription(image_path: str) -> Dict[str, Any]:
             "error": str(e),
             "status": "failed"
         }
+    finally:
+        cleanup_uploaded_file(uploaded_file)
 
 
 def process_lab_report(image_path: str) -> Dict[str, Any]:
@@ -240,6 +267,7 @@ def process_lab_report(image_path: str) -> Dict[str, Any]:
     2. Send extracted text to lab_report_agent
     3. Return structured lab report data with proper extraction from ADK response
     """
+    uploaded_file = None
     try:
         logger.info(f"Processing lab report: {image_path}")
 
@@ -251,6 +279,12 @@ def process_lab_report(image_path: str) -> Dict[str, Any]:
 
         # Step 2: Call lab report agent
         agent_response = call_agent("lab_report_agent", extracted_text)
+        if isinstance(agent_response, dict) and "error" in agent_response:
+            return {
+                "error": agent_response.get("error"),
+                "details": agent_response.get("details", ""),
+                "status": "failed",
+            }
 
         # Step 3: Extract structured data from ADK response format
         # The agent_response is a list of agent outputs, each with stateDelta
@@ -275,10 +309,11 @@ def process_lab_report(image_path: str) -> Dict[str, Any]:
             else:
                 logger.warning("No structured JSON found in lab report agent response")
                 return {
+                    "error": "No structured JSON found in lab report agent response",
                     "ocr_text": extracted_text,
                     "structured_data": None,
                     "raw_response": agent_response,
-                    "status": "no_json_found"
+                    "status": "failed",
                 }
 
         logger.info("Successfully extracted structured lab report data")
@@ -308,3 +343,5 @@ def process_lab_report(image_path: str) -> Dict[str, Any]:
             "error": str(e),
             "status": "failed"
         }
+    finally:
+        cleanup_uploaded_file(uploaded_file)

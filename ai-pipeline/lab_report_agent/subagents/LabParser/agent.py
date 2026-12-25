@@ -6,7 +6,7 @@ from lab_report_agent.models import LabData  # reference to your models.py
 
 lab_parser_agent = LlmAgent(
     name="lab_parser_agent",
-    model="gemini-2.5-flash",
+    model="gemini-3.5-flash-lite",
     description="Parses raw lab report text into structured test data, identifying test names, values, units, and reference ranges.",
     instruction=LAB_PARSER_INSTRUCTION,
     generate_content_config=types.GenerateContentConfig(temperature=0.0),
