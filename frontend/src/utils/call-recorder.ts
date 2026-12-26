@@ -20,7 +20,7 @@ export class CallRecorder {
   
       try {
         // Create audio context for user audio
-        this.userAudioContext = new (window.AudioContext || (window as any).webkitAudioContext)({
+        this.userAudioContext = new (window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext)({
           sampleRate: this.sampleRate
         });
   
@@ -74,62 +74,55 @@ export class CallRecorder {
     }
   
     async stopRecording(): Promise<Blob> {
-      return new Promise(async (resolve, reject) => {
-        try {
-          this.isRecording = false;
-  
-          // Stop user audio capture
-          if (this.userProcessor) {
-            this.userProcessor.disconnect();
-            this.userProcessor = null;
-          }
-  
-          if (this.userAudioContext) {
-            await this.userAudioContext.close();
-            this.userAudioContext = null;
-          }
-  
-          if (this.userStream) {
-            this.userStream.getTracks().forEach(track => track.stop());
-            this.userStream = null;
-          }
-  
-          // Sort chunks by timestamp to ensure chronological order
-          this.audioChunks.sort((a, b) => a.timestamp - b.timestamp);
-  
-          console.log(`Total chunks: ${this.audioChunks.length}`);
-          console.log(`User chunks: ${this.audioChunks.filter(c => c.type === 'user').length}`);
-          console.log(`AI chunks: ${this.audioChunks.filter(c => c.type === 'ai').length}`);
-  
-          // Calculate total length
-          let totalLength = 0;
-          for (const chunk of this.audioChunks) {
-            totalLength += chunk.data.length;
-          }
-  
-          if (totalLength === 0) {
-            reject(new Error('No audio data recorded'));
-            return;
-          }
-  
-          // Create a single buffer with all audio in chronological order
-          const fullAudio = new Float32Array(totalLength);
-          let offset = 0;
-  
-          for (const chunk of this.audioChunks) {
-            fullAudio.set(chunk.data, offset);
-            offset += chunk.data.length;
-          }
-  
-          // Convert to WAV
-          const wavBlob = this.createWavBlob(fullAudio);
-          console.log('WAV created:', wavBlob.size, 'bytes');
-          
-          resolve(wavBlob);
-        } catch (error) {
-          reject(error);
-        }
-      });
+      this.isRecording = false;
+
+      // Stop user audio capture
+      if (this.userProcessor) {
+        this.userProcessor.disconnect();
+        this.userProcessor = null;
+      }
+
+      if (this.userAudioContext) {
+        await this.userAudioContext.close();
+        this.userAudioContext = null;
+      }
+
+      if (this.userStream) {
+        this.userStream.getTracks().forEach(track => track.stop());
+        this.userStream = null;
+      }
+
+      // Sort chunks by timestamp to ensure chronological order
+      this.audioChunks.sort((a, b) => a.timestamp - b.timestamp);
+
+      console.log(`Total chunks: ${this.audioChunks.length}`);
+      console.log(`User chunks: ${this.audioChunks.filter(c => c.type === 'user').length}`);
+      console.log(`AI chunks: ${this.audioChunks.filter(c => c.type === 'ai').length}`);
+
+      // Calculate total length
+      let totalLength = 0;
+      for (const chunk of this.audioChunks) {
+        totalLength += chunk.data.length;
+      }
+
+      if (totalLength === 0) {
+        throw new Error('No audio data recorded');
+      }
+
+      // Create a single buffer with all audio in chronological order
+      const fullAudio = new Float32Array(totalLength);
+      let offset = 0;
+
+      for (const chunk of this.audioChunks) {
+        fullAudio.set(chunk.data, offset);
+        offset += chunk.data.length;
+      }
+
+      // Convert to WAV
+      const wavBlob = this.createWavBlob(fullAudio);
+      console.log('WAV created:', wavBlob.size, 'bytes');
+
+      return wavBlob;
     }
   
     private createWavBlob(audioData: Float32Array): Blob {

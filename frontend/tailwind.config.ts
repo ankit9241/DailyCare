@@ -1,3 +1,4 @@
+import animate from "tailwindcss-animate";
 import type { Config } from "tailwindcss";
 
 export default {
@@ -14,9 +15,9 @@ export default {
     },
     extend: {
       fontFamily: {
-        sans: ['"Instrument Sans"', "system-ui", "-apple-system", "sans-serif"],
-        display: ['"Instrument Sans"', "system-ui", "-apple-system", "sans-serif"],
-        mono: ['"JetBrains Mono"', "ui-monospace", "monospace"],
+        sans: ['"DM Sans"', '"Segoe UI"', "system-ui", "sans-serif"],
+        display: ['"Source Serif 4"', "Georgia", "serif"],
+        mono: ["ui-monospace", "monospace"],
       },
       colors: {
         border: "hsl(var(--border))",
@@ -96,17 +97,12 @@ export default {
           from: { height: "var(--radix-accordion-content-height)" },
           to: { height: "0" },
         },
-        "orb-breathe": {
-          "0%, 100%": { transform: "scale(1)", opacity: "0.35" },
-          "50%": { transform: "scale(1.16)", opacity: "0.12" },
-        },
       },
       animation: {
         "accordion-down": "accordion-down 0.2s ease-out",
         "accordion-up": "accordion-up 0.2s ease-out",
-        "orb-breathe": "orb-breathe 3.6s ease-in-out infinite",
       },
     },
   },
-  plugins: [require("tailwindcss-animate")],
+  plugins: [animate],
 } satisfies Config;

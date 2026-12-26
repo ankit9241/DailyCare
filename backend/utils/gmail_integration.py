@@ -23,7 +23,7 @@ try:
     from googleapiclient.discovery import build
     from google.oauth2.credentials import Credentials
     from google.auth.transport.requests import Request
-    from google_auth_oauthlib.flow import InstalledAppFlow
+    from google.auth.exceptions import RefreshError
     GMAIL_AVAILABLE = True
 except ImportError:
     GMAIL_AVAILABLE = False
@@ -45,33 +45,25 @@ def get_gmail_service():
     if not GMAIL_AVAILABLE:
         raise ImportError("Google API client libraries not installed")
     
-    creds = None
-    # Use absolute path from backend directory
     backend_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     token_path = os.path.join(backend_dir, "token.json")
-    credentials_path = os.path.join(backend_dir, "credentials.json")
-    
-    # Load existing token
-    if os.path.exists(token_path):
+    setup_message = "Gmail authorization required. Run python utils/google_auth_setup.py from the backend folder before the call."
+    if not os.path.exists(token_path):
+        raise RuntimeError(setup_message)
+    try:
         creds = Credentials.from_authorized_user_file(token_path, SCOPES)
-    
-    # If there are no (valid) credentials available, let the user log in
-    if not creds or not creds.valid:
-        if creds and creds.expired and creds.refresh_token:
-            creds.refresh(Request())
-        else:
-            if not os.path.exists(credentials_path):
-                raise FileNotFoundError(
-                    f"Credentials file not found at {credentials_path}. "
-                    "Please set up OAuth2 credentials from Google Cloud Console."
-                )
-            flow = InstalledAppFlow.from_client_secrets_file(credentials_path, SCOPES)
-            creds = flow.run_local_server(port=0)
-        
-        # Save the credentials for the next run
-        with open(token_path, 'w') as token:
-            token.write(creds.to_json())
-    
+        if not creds.valid:
+            if not creds.refresh_token:
+                raise RuntimeError(setup_message)
+            try:
+                creds.refresh(Request())
+            except RefreshError as exc:
+                raise RuntimeError(setup_message) from exc
+            with open(token_path, "w") as token:
+                token.write(creds.to_json())
+    except ValueError as exc:
+        raise RuntimeError(setup_message) from exc
+
     service = build('gmail', 'v1', credentials=creds)
     return service
 
@@ -86,7 +78,8 @@ def create_message_with_attachment(
     """Create a message with optional attachments."""
     message = MIMEMultipart()
     message['to'] = to
-    message['from'] = sender
+    if sender and sender != 'me':
+        message['from'] = sender
     message['subject'] = subject
     
     # Add body
@@ -102,7 +95,7 @@ def create_message_with_attachment(
                     encoders.encode_base64(part)
                     part.add_header(
                         'Content-Disposition',
-                        f'attachment; filename= {os.path.basename(file_path)}'
+                        f'attachment; filename="{os.path.basename(file_path)}"'
                     )
                     message.attach(part)
     
@@ -137,8 +130,8 @@ def send_email(
                 "error": "Gmail API libraries not installed. Install with: pip install google-api-python-client google-auth-httplib2 google-auth-oauthlib"
             }
         
-        # Default sender email if not provided
-        sender = sender or os.getenv("GOOGLE_USER_EMAIL", "anmolsureka006@gmail.com")
+        # Default to authenticated OAuth account ("me") unless GOOGLE_USER_EMAIL is set
+        sender = sender or os.getenv("GOOGLE_USER_EMAIL", "me")
         
         service = get_gmail_service()
         message = create_message_with_attachment(

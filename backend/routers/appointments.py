@@ -1,10 +1,11 @@
 from fastapi import APIRouter, Depends, HTTPException, Body
 from sqlalchemy.orm import Session
 from sqlalchemy import desc
+from sqlalchemy.exc import OperationalError
 from db.database import SessionLocal
 from db.models import CheckIn, Prescription, Report
-from typing import Dict, Any, List
-import json
+from typing import Dict, Any, List, Optional
+import json 
 import logging
 
 logger = logging.getLogger(__name__)
@@ -110,69 +111,97 @@ def get_medical_history(
 @router.post("/send-email")
 def send_email(email_data: Dict[str, Any] = Body(...), db: Session = Depends(get_db)):
     """
-    Send email via Gmail API with medical report PDF attachment.
-    Automatically fetches and attaches the latest overall report PDF.
+    Send email via Gmail API with the latest overall medical report PDF attached.
+    Additional attachments are strictly restricted to backend/uploads/overall_reports/.
     """
+    import os
+    import pathlib
+
     try:
         from utils.gmail_integration import send_email as send_gmail
         from db.models import OverallReport
-        from sqlalchemy import desc
-        import os
-        
-        # Use provided email or default to receiver email
-        to = email_data.get("to") or os.getenv("GOOGLE_RECEIVER_EMAIL", "arnav.prasad999918@gmail.com")
-        subject = email_data.get("subject", "")
+
+        to = (email_data.get("to") or os.getenv("GOOGLE_RECEIVER_EMAIL", "")).strip()
+        if not to:
+            raise HTTPException(
+                status_code=400,
+                detail="Recipient email address ('to') is required (or set GOOGLE_RECEIVER_EMAIL in .env).",
+            )
+
+        subject = email_data.get("subject", "DailyCare Medical Report")
         body = email_data.get("body", "")
-        
+
+        backend_dir = pathlib.Path(__file__).parent.parent.resolve()
+        allowed_dir = (backend_dir / "uploads" / "overall_reports").resolve()
+
+        def _is_safe_report_path(candidate: str) -> Optional[str]:
+            if not candidate:
+                return None
+            try:
+                resolved = pathlib.Path(candidate).resolve()
+                resolved.relative_to(allowed_dir)
+                if resolved.is_file():
+                    return str(resolved)
+            except (ValueError, OSError):
+                return None
+            return None
+
         # Fetch the latest overall report from the database
-        latest_report = db.query(OverallReport)\
-            .order_by(desc(OverallReport.timestamp))\
-            .first()
-        
-        # Prepare attachment list
-        attachment_paths = []
-        
+        try:
+            latest_report = (
+                db.query(OverallReport)
+                .order_by(desc(OverallReport.timestamp))
+                .first()
+            )
+        except OperationalError as exc:
+            logger.exception("Could not retrieve the latest medical report")
+            raise HTTPException(
+                status_code=503,
+                detail="Report database unavailable. No email was sent. Please retry later.",
+            ) from exc
+
+        attachment_paths: List[str] = []
         if latest_report and latest_report.pdf_file_path:
-            # Check if the PDF file exists
-            if os.path.exists(latest_report.pdf_file_path):
-                attachment_paths.append(latest_report.pdf_file_path)
-                logger.info(f"Including latest medical report PDF: {latest_report.pdf_file_path}")
+            safe_latest = _is_safe_report_path(latest_report.pdf_file_path)
+            if not safe_latest:
+                # Try resolving relative to backend_dir
+                safe_latest = _is_safe_report_path(str(backend_dir / latest_report.pdf_file_path))
+            if safe_latest:
+                attachment_paths.append(safe_latest)
+                logger.info(f"Including latest medical report PDF: {safe_latest}")
             else:
-                logger.warning(f"Latest report PDF not found at: {latest_report.pdf_file_path}")
-        else:
-            logger.warning("No overall report found in database or PDF path is missing")
-        
-        # Add any additional attachments specified in email_data (optional)
-        additional_attachments = email_data.get("attachments", [])
-        if additional_attachments:
-            for att in additional_attachments:
-                if os.path.exists(att) and att not in attachment_paths:
-                    attachment_paths.append(att)
-                    logger.info(f"Including additional attachment: {att}")
-        
-        # Send email
+                logger.warning(f"Latest report PDF not found or disallowed: {latest_report.pdf_file_path}")
+
+        # Only allow optional additional attachments inside uploads/overall_reports/
+        for att in email_data.get("attachments") or []:
+            safe_att = _is_safe_report_path(att) or _is_safe_report_path(str(backend_dir / att))
+            if safe_att and safe_att not in attachment_paths:
+                attachment_paths.append(safe_att)
+            elif att:
+                logger.warning(f"Ignoring disallowed attachment path: {att}")
+
         result = send_gmail(
             to=to,
             subject=subject,
             body=body,
-            attachment_paths=attachment_paths if attachment_paths else None
+            attachment_paths=attachment_paths if attachment_paths else None,
         )
-        
+
         if result.get("success"):
             return {
                 **result,
-                "attachments_sent": [os.path.basename(path) for path in attachment_paths]
+                "attachments_sent": [os.path.basename(path) for path in attachment_paths],
             }
-        else:
-            raise HTTPException(status_code=500, detail=result.get("error", "Failed to send email"))
-            
+        raise HTTPException(status_code=500, detail=result.get("error", "Failed to send email"))
+
+    except HTTPException:
+        raise
     except ImportError:
-        # Fallback if Gmail integration not set up
         return {
             "success": False,
             "error": "Gmail API not configured. Please set up Google OAuth2 credentials.",
             "to": email_data.get("to", ""),
-            "subject": email_data.get("subject", "")
+            "subject": email_data.get("subject", ""),
         }
     except Exception as e:
         import traceback
@@ -183,45 +212,40 @@ def send_email(email_data: Dict[str, Any] = Body(...), db: Session = Depends(get
 @router.post("/create-calendar-event")
 def create_calendar_event(event_data: Dict[str, Any] = Body(...)):
     """
-    Create calendar event via Google Calendar API.
+    Create calendar event via Google Calendar API (returns 501 if integration module is absent).
     """
+    import os
+
+    title = event_data.get("title", "")
+    description = event_data.get("description", "")
+    start_time = event_data.get("start_time", "")
+    end_time = event_data.get("end_time", "")
+    location = event_data.get("location", "")
+    default_receiver = os.getenv("GOOGLE_RECEIVER_EMAIL", "").strip()
+    attendees = event_data.get("attendees") or ([default_receiver] if default_receiver else [])
+
     try:
         from utils.calendar_integration import create_calendar_event as create_event
-        import os
-        
-        title = event_data.get("title", "")
-        description = event_data.get("description", "")
-        start_time = event_data.get("start_time", "")
-        end_time = event_data.get("end_time", "")
-        location = event_data.get("location", "")
-        # Add default receiver email to attendees if not provided
-        default_attendees = [os.getenv("GOOGLE_RECEIVER_EMAIL", "arnav.prasad999918@gmail.com")]
-        attendees = event_data.get("attendees", default_attendees)
-        
+
         result = create_event(
             title=title,
             description=description,
             start_time=start_time,
             end_time=end_time,
             location=location,
-            attendees=attendees if attendees else None
+            attendees=attendees if attendees else None,
         )
-        
+
         if result.get("success"):
             return result
-        else:
-            raise HTTPException(status_code=500, detail=result.get("error", "Failed to create calendar event"))
-            
+        raise HTTPException(status_code=500, detail=result.get("error", "Failed to create calendar event"))
+
+    except HTTPException:
+        raise
     except ImportError:
-        # Fallback if Calendar integration not set up
-        return {
-            "success": False,
-            "error": "Google Calendar API not configured. Please set up Google OAuth2 credentials.",
-            "event": {
-                "title": title,
-                "start_time": start_time,
-                "end_time": end_time
-            }
-        }
+        raise HTTPException(
+            status_code=501,
+            detail="Google Calendar integration is not implemented yet (missing backend/utils/calendar_integration.py).",
+        )
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Error creating calendar event: {str(e)}")

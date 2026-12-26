@@ -27,3 +27,4 @@ uploads/*
 *.sqlite
 *.sqlite3
 *.log
+token.backup.json

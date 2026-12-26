@@ -8,6 +8,7 @@ This script will:
 import os
 from google_auth_oauthlib.flow import InstalledAppFlow
 from google.auth.transport.requests import Request
+from google.auth.exceptions import RefreshError
 from google.oauth2.credentials import Credentials
 import json
 
@@ -35,8 +36,12 @@ def setup_google_auth():
     if not creds or not creds.valid:
         if creds and creds.expired and creds.refresh_token:
             print("Refreshing expired token...")
-            creds.refresh(Request())
-        else:
+            try:
+                creds.refresh(Request())
+            except RefreshError:
+                print("Saved authorization expired or was revoked. Please sign in again.")
+                creds = None
+        if not creds or not creds.valid:
             if not os.path.exists(credentials_path):
                 raise FileNotFoundError(
                     f"Credentials file not found at {credentials_path}. "
@@ -46,7 +51,7 @@ def setup_google_auth():
             print("Starting OAuth flow...")
             print("A browser window will open. Please authorize the application.")
             flow = InstalledAppFlow.from_client_secrets_file(credentials_path, SCOPES)
-            creds = flow.run_local_server(port=0)
+            creds = flow.run_local_server(port=0, access_type="offline", prompt="consent")
         
         # Save the credentials for the next run
         print(f"Saving token to {token_path}...")
@@ -70,9 +75,6 @@ if __name__ == "__main__":
         print()
         print("Setup complete! You can now use Gmail and Calendar APIs.")
         print()
-        print("Your email addresses:")
-        print(f"  Sender: {os.getenv('GOOGLE_USER_EMAIL', 'anmolsureka006@gmail.com')}")
-        print(f"  Receiver: {os.getenv('GOOGLE_RECEIVER_EMAIL', 'arnav.prasad999918@gmail.com')}")
         print()
     except Exception as e:
         print(f"✗ Error during setup: {e}")

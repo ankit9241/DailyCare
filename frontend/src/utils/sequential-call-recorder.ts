@@ -16,7 +16,7 @@ export class SequentialCallRecorder {
   
     constructor(sampleRate: number = 24000) {
       this.sampleRate = sampleRate;
-      this.audioContext = new (window.AudioContext || (window as any).webkitAudioContext)({
+      this.audioContext = new (window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext)({
         sampleRate: this.sampleRate
       });
       

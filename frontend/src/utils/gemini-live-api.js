@@ -29,11 +29,10 @@ export class GeminiLiveAPI {
 
   setupWebSocket() {
     this.ws.onopen = () => {
-      console.log('WebSocket connection is opening...');
+      console.log("WebSocket connection opened");
       if (this.autoSetup) {
         this.sendDefaultSetup();
       } else if (this.pendingSetupMessage) {
-        console.log('Sending pending setup message:', this.pendingSetupMessage);
         this.ws.send(JSON.stringify(this.pendingSetupMessage));
         this.pendingSetupMessage = null;
       }
@@ -49,30 +48,28 @@ export class GeminiLiveAPI {
           wsResponse = JSON.parse(event.data);
         }
 
-        console.log('WebSocket Response:', wsResponse);
-
         if (wsResponse.setupComplete) {
           this.onSetupComplete();
-        } else if (wsResponse.toolCall) {
+        }
+
+        if (wsResponse.toolCall) {
           this.onToolCall(wsResponse.toolCall);
-        } else if (wsResponse.serverContent) {
+        }
+
+        if (wsResponse.serverContent) {
           if (wsResponse.serverContent.interrupted) {
             this.onInterrupted();
             return;
           }
 
-          // Check for tool calls in serverContent.modelTurn.functionCalls
           if (wsResponse.serverContent.modelTurn?.functionCalls) {
-            // Format: {functionCalls: [{name, args, id}]}
             this.onToolCall(wsResponse.serverContent.modelTurn);
           }
 
-          if (wsResponse.serverContent.modelTurn?.parts?.[0]?.inlineData) {
-            const audioData = wsResponse.serverContent.modelTurn.parts[0].inlineData.data;
-            this.onAudioData(audioData);
-
-            if (!wsResponse.serverContent.turnComplete) {
-              this.sendContinueSignal();
+          const parts = wsResponse.serverContent.modelTurn?.parts || [];
+          for (const part of parts) {
+            if (part?.inlineData?.data) {
+              this.onAudioData(part.inlineData.data);
             }
           }
 
@@ -81,18 +78,18 @@ export class GeminiLiveAPI {
           }
         }
       } catch (error) {
-        console.error('Error parsing response:', error);
-        this.onError('Error parsing response: ' + error.message);
+        console.error("Error parsing response:", error);
+        this.onError("Error parsing response: " + (error?.message || String(error)));
       }
     };
 
     this.ws.onerror = (error) => {
-      console.error('WebSocket Error:', error);
-      this.onError('WebSocket Error: ' + error.message);
+      console.error("WebSocket Error:", error);
+      this.onError("WebSocket Error: " + (error?.message || "connection error"));
     };
 
     this.ws.onclose = (event) => {
-      console.log('Connection closed:', event);
+      console.log("Connection closed:", event.code, event.reason);
       this.onClose(event);
     };
   }
@@ -101,17 +98,15 @@ export class GeminiLiveAPI {
     if (this.ws.readyState === WebSocket.OPEN) {
       this.ws.send(JSON.stringify(message));
     } else {
-      console.error('WebSocket is not open. Current state:', this.ws.readyState);
-      this.onError('WebSocket is not ready. Please try again.');
+      console.error("WebSocket is not open. Current state:", this.ws.readyState);
+      this.onError("WebSocket is not ready. Please try again.");
     }
   }
 
   sendSetupMessage(setupMessage) {
     if (this.ws.readyState === WebSocket.OPEN) {
-      console.log('Sending setup message:', setupMessage);
       this.ws.send(JSON.stringify(setupMessage));
     } else {
-      console.log('Connection not ready, queuing setup message');
       this.pendingSetupMessage = setupMessage;
     }
   }
@@ -124,83 +119,71 @@ export class GeminiLiveAPI {
         speech_config: {
           voice_config: {
             prebuilt_voice_config: {
-              voice_name: "Puck"
-            }
-          }
-        }
-      }
+              voice_name: "Puck",
+            },
+          },
+        },
+      },
     };
 
-    const setupMessage = {
-      setup: this.setupConfig || defaultConfig
-    };
-
-    this.sendSetupMessage(setupMessage);
+    this.sendSetupMessage({
+      setup: this.setupConfig || defaultConfig,
+    });
   }
 
   sendAudioChunk(base64Audio) {
-    const message = {
+    this.sendMessage({
       realtime_input: {
-        media_chunks: [{
-          mime_type: "audio/pcm",
-          data: base64Audio
-        }]
-      }
-    };
-    this.sendMessage(message);
+        media_chunks: [
+          {
+            mime_type: "audio/pcm;rate=16000",
+            data: base64Audio,
+          },
+        ],
+      },
+    });
   }
 
   sendEndMessage() {
-    const message = {
+    this.sendMessage({
       client_content: {
-        turns: [{
-          role: "user",
-          parts: []
-        }],
-        turn_complete: true
-      }
-    };
-    this.sendMessage(message);
+        turns: [
+          {
+            role: "user",
+            parts: [],
+          },
+        ],
+        turn_complete: true,
+      },
+    });
   }
 
-  sendContinueSignal() {
-    const message = {
-      client_content: {
-        turns: [{
-          role: "user",
-          parts: []
-        }],
-        turn_complete: false
-      }
-    };
-    this.sendMessage(message);
+  sendToolResult(callId, result, name) {
+    const responseObj =
+      typeof result === "object" && result !== null ? result : { result: String(result) };
+
+    const functionResponse = { response: responseObj };
+    if (callId) functionResponse.id = callId;
+    if (name) functionResponse.name = name;
+
+    this.sendMessage({
+      tool_response: {
+        function_responses: [functionResponse],
+      },
+    });
   }
-  
-  sendToolResult(callId, result) {
-    // NOTE: Not sending tool results back to API to avoid WebSocket connection issues
-    // The Gemini Live API may handle tool completion automatically
-    // Just log the result for debugging purposes
-    const resultText = typeof result === "string" ? result : JSON.stringify(result);
-    console.log(`✅ Tool result (callId: ${callId}):`, resultText);
-    console.log("⚠️ Tool result not sent to API - connection remains open");
-    
-    // Optionally, we could send a simple continue signal or empty turn
-    // But for now, we'll let the API handle tool completion automatically
-  }
-  
+
   sendTextMessage(text) {
-    const message = {
+    this.sendMessage({
       client_content: {
-        turns: [{
-          role: "user",
-          parts: [{
-            text: text
-          }]
-        }],
-        turn_complete: true
-      }
-    };
-    this.sendMessage(message);
+        turns: [
+          {
+            role: "user",
+            parts: [{ text }],
+          },
+        ],
+        turn_complete: true,
+      },
+    });
   }
-  
 }
